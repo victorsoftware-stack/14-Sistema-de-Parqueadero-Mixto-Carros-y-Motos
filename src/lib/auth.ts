@@ -8,6 +8,7 @@ function buildTrustedOrigins(): string[] {
   const origins = new Set<string>([
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "https://14-sistema-de-parqueadero-mixto-car.vercel.app",
     "https://14-sistema-de-parqueadero-mixto-carros-y-motos.vercel.app",
   ]);
   if (process.env.BETTER_AUTH_URL) {
