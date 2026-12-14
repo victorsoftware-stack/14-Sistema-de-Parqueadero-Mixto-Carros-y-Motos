@@ -32,6 +32,7 @@ import {
   updateUserSchema,
 } from "@/lib/validation";
 import { safeErrorResponse } from "@/lib/session";
+import { validateImageBuffer, MAX_VEHICLE_PHOTO_BYTES } from "@/lib/image-validation";
 
 const ROOT = process.cwd();
 
@@ -158,6 +159,17 @@ describe("OWASP Top 10 — Suite Automatizada de Seguridad (A01 a A10)", () => {
       expect(usersRoute).toContain("email: userTable.email");
       expect(usersRoute).toContain("role: userTable.role");
     });
+
+    it("la pantalla de login jamás embebe contraseñas hardcodeadas en el bundle de cliente", () => {
+      const loginSrc = fs.readFileSync(
+        path.join(ROOT, "src/app/login/page.tsx"),
+        "utf8"
+      );
+      expect(loginSrc).not.toContain("AdminPark#2026!");
+      expect(loginSrc).not.toContain("SuperPark#2026!");
+      expect(loginSrc).not.toContain("OperaPark#2026!");
+      expect(loginSrc).toContain("NEXT_PUBLIC_DEMO_MODE");
+    });
   });
 
   // ==========================================================================
@@ -246,6 +258,29 @@ describe("OWASP Top 10 — Suite Automatizada de Seguridad (A01 a A10)", () => {
       expect(schemaSrc).toContain("parking_sessions_active_spot_uidx");
       expect(schemaSrc).toContain("cash_shifts_open_operator_uidx");
     });
+
+    it("rechaza archivos maliciosos (SVG XSS, HTML, ejecutables y >3MB) en carga de fotos privadas", () => {
+      const svgPayload = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>');
+      const htmlPayload = new TextEncoder().encode("<html><script>alert(1)</script></html>");
+      const exePayload = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0, 0, 0, 0, 0, 0]);
+      const oversized = new Uint8Array(MAX_VEHICLE_PHOTO_BYTES + 10);
+      oversized[0] = 0xff;
+      oversized[1] = 0xd8;
+      oversized[2] = 0xff;
+
+      expect(validateImageBuffer(svgPayload).valid).toBe(false);
+      expect(validateImageBuffer(htmlPayload).valid).toBe(false);
+      expect(validateImageBuffer(exePayload).valid).toBe(false);
+      expect(validateImageBuffer(oversized).valid).toBe(false);
+
+      const photoRoute = fs.readFileSync(
+        path.join(ROOT, "src/app/api/sessions/[id]/photo/route.ts"),
+        "utf8"
+      );
+      expect(photoRoute).toContain('access: "private"');
+      expect(photoRoute).toContain("requireApiPermission");
+      expect(photoRoute).toContain('"X-Content-Type-Options": "nosniff"');
+    });
   });
 
   // ==========================================================================
@@ -260,7 +295,9 @@ describe("OWASP Top 10 — Suite Automatizada de Seguridad (A01 a A10)", () => {
       expect(headerMap.get("X-Frame-Options")).toBe("DENY");
       expect(headerMap.get("Strict-Transport-Security")).toContain("max-age=");
       expect(headerMap.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
-      expect(headerMap.get("Permissions-Policy")).toContain("camera=()");
+      expect(headerMap.get("Permissions-Policy")).toContain("camera=(self)");
+      expect(headerMap.get("Permissions-Policy")).toContain("microphone=()");
+      expect(headerMap.get("Permissions-Policy")).toContain("geolocation=()");
       expect(headerMap.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
 
       const csp = headerMap.get("Content-Security-Policy") ?? "";
@@ -280,6 +317,13 @@ describe("OWASP Top 10 — Suite Automatizada de Seguridad (A01 a A10)", () => {
       expect(JSON.stringify(body)).not.toContain("SuperSecretPass");
       expect(JSON.stringify(body)).not.toContain("neon.tech");
       expect(JSON.stringify(body)).not.toContain("stack");
+    });
+
+    it("el Service Worker PWA jamás almacena en caché rutas /api, /dashboard ni /login", () => {
+      const swSrc = fs.readFileSync(path.join(ROOT, "public/sw.js"), "utf8");
+      expect(swSrc).toContain('url.pathname.startsWith("/api/")');
+      expect(swSrc).toContain('url.pathname.startsWith("/dashboard")');
+      expect(swSrc).toContain('url.pathname.startsWith("/login")');
     });
   });
 

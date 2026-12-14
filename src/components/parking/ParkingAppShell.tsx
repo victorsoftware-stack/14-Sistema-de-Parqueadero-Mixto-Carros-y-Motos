@@ -23,10 +23,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Info,
+  KeyRound,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import type { Permission } from "@/lib/rbac";
 import type { ClientUser, TabId, ToastMessage } from "./types";
+import { PwaInstallButton } from "./PwaRegister";
 import { OverviewTab } from "./OverviewTab";
 import { OperationsTab } from "./OperationsTab";
 import { SpotsMapTab } from "./SpotsMapTab";
@@ -135,6 +137,10 @@ export function ParkingAppShell({ user }: { user: ClientUser }) {
   const [lightMode, setLightMode] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [savingPwd, setSavingPwd] = useState(false);
 
   const allowedNav = NAV_ITEMS.filter((item) =>
     user.permissions.includes(item.permission)
@@ -161,6 +167,33 @@ export function ParkingAppShell({ user }: { user: ClientUser }) {
       router.refresh();
     } finally {
       setLoggingOut(false);
+    }
+  }
+
+  async function handleRotatePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPwd(true);
+    try {
+      const res = await fetch("/api/me/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        pushToast("error", d.error || "No se pudo actualizar la contraseña.");
+        return;
+      }
+      pushToast("success", "Contraseña actualizada. Redirigiendo a inicio de sesión...");
+      setPwdModalOpen(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setTimeout(() => {
+        router.replace("/login");
+        router.refresh();
+      }, 1200);
+    } finally {
+      setSavingPwd(false);
     }
   }
 
@@ -238,7 +271,18 @@ export function ParkingAppShell({ user }: { user: ClientUser }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-[var(--border)]">
+        <div className="p-3 border-t border-[var(--border)] space-y-2">
+          <div className="flex justify-center">
+            <PwaInstallButton />
+          </div>
+          <button
+            type="button"
+            onClick={() => setPwdModalOpen(true)}
+            className="w-full h-9 px-3 rounded-xl surface-elevated hover:border-sky-500/40 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-sky-400" />
+            Cambiar Contraseña
+          </button>
           <button
             type="button"
             disabled={loggingOut}
@@ -326,14 +370,29 @@ export function ParkingAppShell({ user }: { user: ClientUser }) {
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={loggingOut}
-              onClick={handleSignOut}
-              className="w-full h-11 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" /> Cerrar Sesión
-            </button>
+            <div className="space-y-2">
+              <div className="flex justify-center">
+                <PwaInstallButton />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setPwdModalOpen(true);
+                }}
+                className="w-full h-10 rounded-xl surface-elevated font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4 text-sky-400" /> Cambiar Contraseña
+              </button>
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={handleSignOut}
+                className="w-full h-11 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" /> Cerrar Sesión
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -393,6 +452,77 @@ export function ParkingAppShell({ user }: { user: ClientUser }) {
           <span>Más</span>
         </button>
       </nav>
+
+      {/* Self-service Password Rotation Modal (OWASP A07) */}
+      {pwdModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleRotatePassword}
+            className="w-full max-w-md rounded-2xl surface-card p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-sky-400" />
+                Rotar Mi Contraseña
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPwdModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Por seguridad OWASP A07, la nueva contraseña requiere mínimo 10 caracteres con mayúscula, minúscula, número y símbolo. Todas las sesiones activas serán cerradas.
+            </p>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-[var(--text-muted)] mb-1">
+                  Contraseña actual
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl surface-elevated text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--text-muted)] mb-1">
+                  Nueva contraseña segura
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={10}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Ej: NuevaClave#2026!"
+                  className="w-full h-11 px-3 rounded-xl surface-elevated text-sm"
+                />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPwdModalOpen(false)}
+                className="flex-1 h-10 rounded-xl surface-elevated text-xs font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingPwd}
+                className="flex-1 h-10 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {savingPwd ? "Actualizando..." : "Guardar Contraseña"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Toast Stack */}
       <div className="fixed top-16 lg:top-5 right-4 z-50 space-y-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none">

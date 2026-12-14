@@ -18,6 +18,9 @@ import {
   QrCode,
   Gift,
   Loader2,
+  Camera,
+  Image as ImageIcon,
+  ScanLine,
 } from "lucide-react";
 import {
   formatCOP,
@@ -26,6 +29,8 @@ import {
   type PaymentMethod,
 } from "@/lib/parking-domain";
 import type { ClientUser, ParkingConfigData, SessionItem, SpotItem } from "./types";
+import { QrScannerModal } from "./QrScannerModal";
+import { ThermalReceiptQr } from "./ThermalReceiptQr";
 
 interface Props {
   user: ClientUser;
@@ -44,7 +49,13 @@ export function OperationsTab({ user, onToast }: Props) {
   const [helmetCount, setHelmetCount] = useState(0);
   const [spotId, setSpotId] = useState("");
   const [notes, setNotes] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [submittingEntry, setSubmittingEntry] = useState(false);
+
+  // QR Scanner & Photo Lightbox state
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [photoModalSession, setPhotoModalSession] = useState<SessionItem | null>(null);
 
   // List & filter state
   const [sessions, setSessions] = useState<SessionItem[]>([]);
@@ -117,6 +128,51 @@ export function OperationsTab({ user, onToast }: Props) {
       (s.allowedVehicleType === vehicleType || s.allowedVehicleType === "MIXED")
   );
 
+  function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0] ?? null;
+    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    if (!file) {
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      onToast("error", "La fotografía supera el límite de 3 MB.");
+      e.target.value = "";
+      return;
+    }
+    setPhotoFile(file);
+    setPhotoPreviewUrl(URL.createObjectURL(file));
+  }
+
+  async function handleQrDetected(rawCode: string) {
+    setScannerOpen(false);
+    setStatusFilter("ACTIVE");
+    setTypeFilter("ALL");
+    setSearchQuery(rawCode);
+
+    // Search immediately against active sessions on server
+    const res = await fetch(
+      `/api/sessions?status=ACTIVE&q=${encodeURIComponent(rawCode)}`,
+      { cache: "no-store" }
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const found: SessionItem | undefined = (data.sessions ?? []).find(
+        (s: SessionItem) =>
+          s.ticketCode.toUpperCase() === rawCode || s.plate.toUpperCase() === rawCode
+      ) ?? data.sessions?.[0];
+
+      if (found) {
+        onToast("success", `QR detectado: ${found.plate} (${found.ticketCode})`);
+        setMobilePane("list");
+        openExitModal(found);
+        return;
+      }
+    }
+    onToast("error", `No se encontró un vehículo activo para el código ${rawCode}.`);
+  }
+
   async function handleEntrySubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmittingEntry(true);
@@ -140,6 +196,23 @@ export function OperationsTab({ user, onToast }: Props) {
         return;
       }
 
+      let uploadedPhotoPathname: string | null = null;
+      if (photoFile && data.session?.id) {
+        const fd = new FormData();
+        fd.append("photo", photoFile);
+        const photoRes = await fetch(`/api/sessions/${data.session.id}/photo`, {
+          method: "POST",
+          body: fd,
+        });
+        if (photoRes.ok) {
+          const pData = await photoRes.json();
+          uploadedPhotoPathname = pData.pathname ?? "uploaded";
+        } else {
+          const pErr = await photoRes.json().catch(() => ({}));
+          onToast("info", pErr.error || "Ingreso creado, pero la foto no pudo subirse.");
+        }
+      }
+
       onToast(
         "success",
         `Ingreso registrado: ${data.session.plate} en celda ${data.session.spotCode}`
@@ -150,9 +223,13 @@ export function OperationsTab({ user, onToast }: Props) {
       setHelmetCount(0);
       setSpotId("");
       setNotes("");
+      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
       setReceiptData({
         session: {
           ...data.session,
+          entryPhotoPathname: uploadedPhotoPathname,
           entryOperatorName: user.name,
           exitOperatorName: null,
           liveQuote: null,
@@ -425,6 +502,52 @@ export function OperationsTab({ user, onToast }: Props) {
               </select>
             </div>
 
+            {/* Optional Entry Vehicle / Helmet Photo (Private Vercel Blob) */}
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
+                Foto de Evidencia (opcional · Privada en Vercel Blob)
+              </label>
+              <div className="flex items-center gap-2.5">
+                <label className="flex-1 h-11 px-3 rounded-xl surface-elevated hover:border-sky-500/50 text-xs font-medium flex items-center justify-center gap-2 cursor-pointer transition">
+                  <Camera className="w-4 h-4 text-sky-400" />
+                  <span>
+                    {photoFile
+                      ? `Foto lista (${Math.round(photoFile.size / 1024)} KB)`
+                      : "Tomar / Adjuntar Foto (JPG, PNG, WebP)"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={handlePhotoSelect}
+                    className="hidden"
+                  />
+                </label>
+                {photoPreviewUrl && (
+                  <div className="relative h-11 w-11 rounded-lg overflow-hidden border border-sky-500/40 shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photoPreviewUrl}
+                      alt="Vista previa vehículo"
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        URL.revokeObjectURL(photoPreviewUrl);
+                        setPhotoFile(null);
+                        setPhotoPreviewUrl(null);
+                      }}
+                      aria-label="Quitar foto"
+                      className="absolute inset-0 bg-black/50 flex items-center justify-center text-white opacity-0 hover:opacity-100 transition cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Notes */}
             <div>
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
@@ -478,6 +601,15 @@ export function OperationsTab({ user, onToast }: Props) {
                   className="w-full h-11 pl-10 pr-4 rounded-xl surface-elevated text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="h-11 px-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/35 text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <ScanLine className="w-4 h-4" />
+                Escanear QR
+              </button>
 
               <div className="flex gap-1.5">
                 {(["ALL", "CAR", "MOTORCYCLE"] as const).map((t) => (
@@ -624,6 +756,17 @@ export function OperationsTab({ user, onToast }: Props) {
                       >
                         <LogOut className="w-3.5 h-3.5" />
                         Salida
+                      </button>
+                    )}
+
+                    {sess.entryPhotoPathname && (
+                      <button
+                        type="button"
+                        onClick={() => setPhotoModalSession(sess)}
+                        title="Ver Foto Privada de Ingreso"
+                        className="h-10 w-10 rounded-xl border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 flex items-center justify-center cursor-pointer"
+                      >
+                        <ImageIcon className="w-4 h-4" />
                       </button>
                     )}
 
@@ -988,6 +1131,11 @@ export function OperationsTab({ user, onToast }: Props) {
                 </div>
               )}
 
+              <ThermalReceiptQr
+                ticketCode={receiptData.session.ticketCode}
+                plate={receiptData.session.plate}
+              />
+
               <div className="border-t border-dashed border-slate-400 pt-2 text-[10px] text-center text-slate-600">
                 {config?.receiptFooter ??
                   "Conserve este tiquete para retirar su vehículo."}
@@ -1009,6 +1157,47 @@ export function OperationsTab({ user, onToast }: Props) {
               >
                 <Printer className="w-4 h-4" /> Imprimir
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Camera QR Scanner Modal */}
+      {scannerOpen && (
+        <QrScannerModal
+          onDetected={handleQrDetected}
+          onClose={() => setScannerOpen(false)}
+        />
+      )}
+
+      {/* Authenticated Private Photo Lightbox */}
+      {photoModalSession && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-2xl surface-card p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base">
+                  Foto de Ingreso · {photoModalSession.plate}
+                </h3>
+                <p className="text-xs text-[var(--text-muted)] font-mono">
+                  {photoModalSession.ticketCode} · Vercel Blob Privado
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhotoModalSession(null)}
+                className="p-2 rounded-lg hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="rounded-xl overflow-hidden bg-slate-950 border border-[var(--border)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/api/sessions/${photoModalSession.id}/photo`}
+                alt={`Evidencia de ingreso ${photoModalSession.plate}`}
+                className="w-full max-h-[65vh] object-contain"
+              />
             </div>
           </div>
         </div>

@@ -138,6 +138,8 @@ export const tariffs = pgTable(
     fractionMinutes: integer("fraction_minutes").notNull().default(15),
     dailyMaxRate: integer("daily_max_rate").notNull(),
     nightFlatRate: integer("night_flat_rate").notNull(),
+    nightStartHour: integer("night_start_hour").notNull().default(20),
+    nightEndHour: integer("night_end_hour").notNull().default(6),
     monthlyRate: integer("monthly_rate").notNull(),
     graceMinutes: integer("grace_minutes").notNull().default(10),
     billingMode: text("billing_mode").notNull().default("MINUTE"),
@@ -152,6 +154,10 @@ export const tariffs = pgTable(
     check(
       "tariffs_rates_non_negative",
       sql`${t.minuteRate} >= 0 AND ${t.hourRate} >= 0 AND ${t.dailyMaxRate} >= 0 AND ${t.nightFlatRate} >= 0 AND ${t.monthlyRate} >= 0 AND ${t.graceMinutes} >= 0 AND ${t.fractionMinutes} > 0`
+    ),
+    check(
+      "tariffs_night_hours_check",
+      sql`${t.nightStartHour} >= 0 AND ${t.nightStartHour} <= 23 AND ${t.nightEndHour} >= 0 AND ${t.nightEndHour} <= 23`
     ),
     uniqueIndex("tariffs_active_vehicle_uidx")
       .on(t.vehicleType)
@@ -291,6 +297,7 @@ export const parkingSessions = pgTable(
     voidReason: text("void_reason"),
     voidedBy: text("voided_by").references(() => user.id, { onDelete: "set null" }),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
+    entryPhotoPathname: text("entry_photo_pathname"),
     notes: text("notes"),
   },
   (t) => [

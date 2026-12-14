@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#080c14"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="url(#bg)" opacity="0.16"/>
+  <rect x="36" y="36" width="440" height="440" rx="86" fill="none" stroke="url(#bg)" stroke-width="18"/>
+  <text x="256" y="295" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="220" fill="#f8fafc">P</text>
+  <rect x="128" y="346" width="116" height="46" rx="23" fill="#38bdf8"/>
+  <rect x="268" y="346" width="116" height="46" rx="23" fill="#f59e0b"/>
+  <text x="186" y="376" text-anchor="middle" font-family="monospace" font-weight="800" font-size="22" fill="#080c14">CAR</text>
+  <text x="326" y="376" text-anchor="middle" font-family="monospace" font-weight="800" font-size="22" fill="#080c14">MOTO</text>
+</svg>

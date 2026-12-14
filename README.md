@@ -10,8 +10,11 @@ Aplicación web **100% responsive** (celular, tablet y computador) para la gesti
   - Validación de placas diferenciadas (`ABC123` para carros y `ABC12D` para motos).
   - Mapa visual interactivo con 3 zonas: **Zona A — Carros**, **Zona B — Motos** y **Zona C — Mixta** (celdas flexibles para hora pico).
   - Control de **custodia de cascos (0, 1 o 2)** para motocicletas.
-  - Tarifas independientes por tipo de vehículo (por minuto, fracción u hora, minutos de gracia, tope máximo diario y tarifa mensual).
-  - Liquidación autoritativa en servidor, cálculo de cambio en efectivo, pago por tarjeta/QR/transferencia y **comprobante térmico imprimible (80mm)**.
+  - Tarifas independientes por tipo de vehículo (por minuto, fracción u hora, minutos de gracia, tope máximo diario, **tarifa nocturna plena automática por franja horaria** y tarifa mensual).
+  - **Evidencia fotográfica privada en Vercel Blob** (cámara trasera en móvil/tablet, validación magic-byte JPG/PNG/WebP y descarga exclusivamente autenticada).
+  - **Código QR real en recibos térmicos (80mm) + escáner QR con cámara** para liquidación de salidas en 1 segundo.
+  - **PWA Instalable** (Web App Manifest + íconos + Service Worker seguro que jamás almacena rutas autenticadas ni `/api/*`).
+  - **Rotación de contraseña autoservicio** y bloqueo de credenciales demo en producción (`NEXT_PUBLIC_DEMO_MODE=false`).
 - **Mensualidades / Abonados**: Exención automática de cobro cuando el vehículo tiene mensualidad vigente.
 - **Caja y Turnos**: Apertura con base inicial, conteo automático por medio de pago y arqueo/cierre con cálculo de sobrante o faltante.
 - **Reportes y Exportación CSV Segura**: Comparativa de ingresos Carros vs Motos y descarga CSV protegida contra CSV Formula Injection.

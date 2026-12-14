@@ -136,6 +136,8 @@ export async function POST(
           fractionMinutes: tariffRow.fractionMinutes,
           dailyMaxRate: tariffRow.dailyMaxRate,
           nightFlatRate: tariffRow.nightFlatRate,
+          nightStartHour: tariffRow.nightStartHour,
+          nightEndHour: tariffRow.nightEndHour,
           graceMinutes: tariffRow.graceMinutes,
           billingMode: tariffRow.billingMode as "MINUTE" | "FRACTION" | "HOUR",
         },

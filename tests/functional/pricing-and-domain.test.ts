@@ -4,11 +4,13 @@ import {
   formatCOP,
   formatDuration,
   generateTicketCode,
+  isNightStay,
   isSpotCompatible,
   normalizePlate,
   validatePlateForVehicle,
   type TariffSnapshot,
 } from "@/lib/parking-domain";
+import { validateImageBuffer } from "@/lib/image-validation";
 
 const CAR_TARIFF: TariffSnapshot = {
   minuteRate: 95,
@@ -178,5 +180,75 @@ describe("Funcional — Tarifador Diferenciado (Carros vs Motos)", () => {
     expect(formatDuration(125)).toBe("2h 5m");
     expect(formatDuration(1505)).toBe("1d 1h 5m");
     expect(formatCOP(12500)).toContain("12.500");
+  });
+
+  it("aplica tarifa nocturna plena automática (20:00–06:00 COT) para carros y motos", () => {
+    // 21:00 COT (02:00 UTC next day) -> 05:00 COT (10:00 UTC) = 8 horas nocturnas
+    const nightEntry = new Date("2026-12-15T02:00:00.000Z"); // 21:00 COT
+    const nightExit = new Date("2026-12-15T10:00:00.000Z"); // 05:00 COT
+
+    expect(isNightStay(nightEntry, nightExit, 20, 6, -300)).toBe(true);
+
+    const carNight = calculateParkingFee({
+      entryTime: nightEntry,
+      exitTime: nightExit,
+      tariff: { ...CAR_TARIFF, nightStartHour: 20, nightEndHour: 6 },
+    });
+    expect(carNight.nightFlatApplied).toBe(true);
+    expect(carNight.totalAmount).toBe(14000);
+
+    const motoNight = calculateParkingFee({
+      entryTime: nightEntry,
+      exitTime: nightExit,
+      tariff: { ...MOTO_TARIFF, nightStartHour: 20, nightEndHour: 6 },
+    });
+    expect(motoNight.nightFlatApplied).toBe(true);
+    expect(motoNight.totalAmount).toBe(7000);
+  });
+
+  it("no cobra tarifa nocturna plena en estadías nocturnas cortas más económicas ni en horario diurno", () => {
+    // 20 min a las 21:00 COT -> 20 * 95 = $1.900 (< $14.000)
+    const shortNightEntry = new Date("2026-12-15T02:00:00.000Z");
+    const shortNightExit = new Date("2026-12-15T02:20:00.000Z");
+    const shortCar = calculateParkingFee({
+      entryTime: shortNightEntry,
+      exitTime: shortNightExit,
+      tariff: { ...CAR_TARIFF, nightStartHour: 20, nightEndHour: 6 },
+    });
+    expect(shortCar.nightFlatApplied).toBe(false);
+    expect(shortCar.totalAmount).toBe(1900);
+
+    // Diurno 09:00 COT -> 17:00 COT (8h) -> aplica tope diario ($26.000), NO nocturno
+    const dayEntry = new Date("2026-12-14T14:00:00.000Z"); // 09:00 COT
+    const dayExit = new Date("2026-12-14T22:00:00.000Z"); // 17:00 COT
+    const dayCar = calculateParkingFee({
+      entryTime: dayEntry,
+      exitTime: dayExit,
+      tariff: { ...CAR_TARIFF, nightStartHour: 20, nightEndHour: 6 },
+    });
+    expect(dayCar.nightFlatApplied).toBe(false);
+    expect(dayCar.totalAmount).toBe(26000);
+  });
+
+  it("valida magic bytes de imágenes reales JPG, PNG y WebP para evidencia de ingreso", () => {
+    const fakeJpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+    const fakePng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+    const fakeWebp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+
+    expect(validateImageBuffer(fakeJpg)).toEqual({
+      valid: true,
+      mimeType: "image/jpeg",
+      extension: "jpg",
+    });
+    expect(validateImageBuffer(fakePng)).toEqual({
+      valid: true,
+      mimeType: "image/png",
+      extension: "png",
+    });
+    expect(validateImageBuffer(fakeWebp)).toEqual({
+      valid: true,
+      mimeType: "image/webp",
+      extension: "webp",
+    });
   });
 });

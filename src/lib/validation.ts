@@ -70,6 +70,8 @@ export const updateTariffSchema = z
     fractionMinutes: z.number().int().min(5).max(60),
     dailyMaxRate: z.number().int().min(0).max(5_000_000),
     nightFlatRate: z.number().int().min(0).max(5_000_000),
+    nightStartHour: z.number().int().min(0).max(23).optional().default(20),
+    nightEndHour: z.number().int().min(0).max(23).optional().default(6),
     monthlyRate: z.number().int().min(0).max(20_000_000),
     graceMinutes: z.number().int().min(0).max(120),
     billingMode: z.enum(["MINUTE", "FRACTION", "HOUR"]),
@@ -135,6 +137,13 @@ export const updateUserSchema = z
     documentId: z.string().trim().max(30).optional(),
     phone: z.string().trim().max(25).optional(),
     newPassword: z.string().min(10).max(128).optional(),
+  })
+  .strict();
+
+export const changeOwnPasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: z.string().min(10).max(128),
   })
   .strict();
 

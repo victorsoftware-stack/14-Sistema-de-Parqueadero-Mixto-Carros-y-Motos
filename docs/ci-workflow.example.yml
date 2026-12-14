@@ -1,4 +1,4 @@
-name: CI — Pruebas Funcionales y OWASP Top 10
+name: CI — Pruebas Funcionales, OWASP Top 10 y E2E Responsive
 
 on:
   push:

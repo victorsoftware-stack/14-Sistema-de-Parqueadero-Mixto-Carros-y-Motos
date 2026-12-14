@@ -21,35 +21,36 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { safeRedirectPath } from "@/lib/security";
 
-const DEMO_ACCOUNTS = [
-  {
-    role: "ADMIN",
-    title: "Administrador",
-    badge: "Control Total",
-    email: "admin@parkmix.co",
-    pass: "AdminPark#2026!",
-    color: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
-    summary: "Usuarios, roles, tarifas, celdas, reportes, auditoría y configuración",
-  },
-  {
-    role: "SUPERVISOR",
-    title: "Supervisor",
-    badge: "Auditoría & Caja",
-    email: "supervisor@parkmix.co",
-    pass: "SuperPark#2026!",
-    color: "border-sky-500/40 bg-sky-500/10 text-sky-300",
-    summary: "Reportes, turnos de todos, mensualidades, descuentos y anulaciones",
-  },
-  {
-    role: "OPERADOR",
-    title: "Operador",
-    badge: "Caseta / Puerta",
-    email: "operador@parkmix.co",
-    pass: "OperaPark#2026!",
-    color: "border-amber-500/40 bg-amber-500/10 text-amber-300",
-    summary: "Ingresos y salidas de carros/motos, cobros, mapa y su turno de caja",
-  },
-];
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
+const DEMO_ACCOUNTS = IS_DEMO_MODE
+  ? [
+      {
+        role: "ADMIN",
+        title: "Administrador",
+        badge: "Control Total",
+        email: "admin@parkmix.co",
+        color: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+        summary: "Usuarios, roles, tarifas, celdas, reportes, auditoría y configuración",
+      },
+      {
+        role: "SUPERVISOR",
+        title: "Supervisor",
+        badge: "Auditoría & Caja",
+        email: "supervisor@parkmix.co",
+        color: "border-sky-500/40 bg-sky-500/10 text-sky-300",
+        summary: "Reportes, turnos de todos, mensualidades, descuentos y anulaciones",
+      },
+      {
+        role: "OPERADOR",
+        title: "Operador",
+        badge: "Caseta / Puerta",
+        email: "operador@parkmix.co",
+        color: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+        summary: "Ingresos y salidas de carros/motos, cobros, mapa y su turno de caja",
+      },
+    ]
+  : [];
 
 function LoginContent() {
   const router = useRouter();
@@ -89,7 +90,7 @@ function LoginContent() {
 
   function fillAccount(acc: (typeof DEMO_ACCOUNTS)[number]) {
     setEmail(acc.email);
-    setPassword(acc.pass);
+    setPassword("");
     setError(null);
   }
 
@@ -261,36 +262,50 @@ function LoginContent() {
             </form>
           </div>
 
-          {/* Quick Role Fillers for evaluating the 3 RBAC roles */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0d1424] p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Acceso rápido · Roles RBAC (Demo)
-              </span>
-              <span className="text-[11px] text-slate-500">Toque para autocompletar</span>
+          {/* Secure Demo Selector: only rendered if NEXT_PUBLIC_DEMO_MODE=true (never embeds passwords in JS bundle) */}
+          {IS_DEMO_MODE ? (
+            <div className="rounded-2xl border border-slate-800/90 bg-[#0d1424] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Roles RBAC (Entorno Demo)
+                </span>
+                <span className="text-[11px] text-slate-500">Toque para llenar correo</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.role}
+                    type="button"
+                    onClick={() => fillAccount(acc)}
+                    className="text-left p-3 rounded-xl border border-slate-800 hover:border-slate-600 bg-slate-900/60 hover:bg-slate-800/70 transition cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-sm text-white">{acc.title}</span>
+                      <span
+                        className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${acc.color}`}
+                      >
+                        {acc.badge}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-1">{acc.summary}</div>
+                    <div className="text-[11px] font-mono text-slate-500 mt-1">{acc.email}</div>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-1 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.role}
-                  type="button"
-                  onClick={() => fillAccount(acc)}
-                  className="text-left p-3 rounded-xl border border-slate-800 hover:border-slate-600 bg-slate-900/60 hover:bg-slate-800/70 transition cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-sm text-white">{acc.title}</span>
-                    <span
-                      className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${acc.color}`}
-                    >
-                      {acc.badge}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-1">{acc.summary}</div>
-                  <div className="text-[11px] font-mono text-slate-500 mt-1">{acc.email}</div>
-                </button>
-              ))}
+          ) : (
+            <div className="rounded-2xl border border-slate-800/90 bg-[#0d1424] p-4 flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-slate-400 leading-relaxed">
+                <strong className="text-slate-200 block mb-0.5">
+                  Acceso restringido a personal autorizado
+                </strong>
+                Las cuentas de Administrador, Supervisor y Operador son administradas
+                internamente. Las sesiones se protegen con cifrado scrypt, cookies HttpOnly y
+                auditoría OWASP Top 10.
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

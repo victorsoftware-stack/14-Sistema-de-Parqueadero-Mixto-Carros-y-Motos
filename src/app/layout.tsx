@@ -18,6 +18,14 @@ export const metadata: Metadata = {
   title: "ParkMix Pro — Gestión de Parqueadero Mixto (Carros y Motos)",
   description:
     "Sistema web responsive para celular, tablet y computador de administración integral de parqueadero mixto para carros y motos con Neon Postgres, RBAC de 3 roles y seguridad OWASP Top 10.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ParkMix Pro",
+  },
+  icons: {
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

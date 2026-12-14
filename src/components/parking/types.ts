@@ -31,6 +31,8 @@ export interface TariffItem {
   fractionMinutes: number;
   dailyMaxRate: number;
   nightFlatRate: number;
+  nightStartHour: number;
+  nightEndHour: number;
   monthlyRate: number;
   graceMinutes: number;
   billingMode: "MINUTE" | "FRACTION" | "HOUR";
@@ -80,6 +82,7 @@ export interface SessionItem {
   changeGiven: number | null;
   status: "ACTIVE" | "COMPLETED" | "VOIDED";
   voidReason: string | null;
+  entryPhotoPathname?: string | null;
   notes: string | null;
   liveQuote: {
     durationMinutes: number;
@@ -87,6 +90,7 @@ export interface SessionItem {
     totalAmount: number;
     isWithinGracePeriod: boolean;
     coveredBySubscription: boolean;
+    nightFlatApplied?: boolean;
     breakdown: string;
   } | null;
 }

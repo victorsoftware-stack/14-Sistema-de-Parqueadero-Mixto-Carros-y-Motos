@@ -51,6 +51,8 @@ export function TariffsTab({ user, onToast }: Props) {
           fractionMinutes: Number(t.fractionMinutes),
           dailyMaxRate: Number(t.dailyMaxRate),
           nightFlatRate: Number(t.nightFlatRate),
+          nightStartHour: Number(t.nightStartHour ?? 20),
+          nightEndHour: Number(t.nightEndHour ?? 6),
           monthlyRate: Number(t.monthlyRate),
           graceMinutes: Number(t.graceMinutes),
           billingMode: t.billingMode,
@@ -199,12 +201,57 @@ export function TariffsTab({ user, onToast }: Props) {
                       className="w-full h-10 px-3 rounded-xl surface-elevated font-mono text-sm disabled:opacity-70"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">
+                      Tarifa Nocturna Plena (COP)
+                    </label>
+                    <input
+                      type="number"
+                      disabled={!canManage}
+                      value={t.nightFlatRate}
+                      onChange={(e) => updateField(t.id, "nightFlatRate", Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-xl surface-elevated font-mono text-sm disabled:opacity-70"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-[var(--text-muted)] mb-1">
+                      Franja Nocturna (Inicio → Fin)
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={23}
+                        disabled={!canManage}
+                        value={t.nightStartHour ?? 20}
+                        onChange={(e) =>
+                          updateField(t.id, "nightStartHour", Number(e.target.value))
+                        }
+                        title="Hora inicio (0-23)"
+                        className="w-full h-10 px-2 rounded-xl surface-elevated font-mono text-sm text-center disabled:opacity-70"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={23}
+                        disabled={!canManage}
+                        value={t.nightEndHour ?? 6}
+                        onChange={(e) =>
+                          updateField(t.id, "nightEndHour", Number(e.target.value))
+                        }
+                        title="Hora fin (0-23)"
+                        className="w-full h-10 px-2 rounded-xl surface-elevated font-mono text-sm text-center disabled:opacity-70"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="rounded-xl surface-elevated p-3 text-xs text-[var(--text-muted)] flex flex-wrap justify-between gap-2 font-mono">
                   <span>1h aprox: {formatCOP(t.billingMode === "MINUTE" ? t.minuteRate * 60 : t.hourRate)}</span>
+                  <span>Nocturna ({t.nightStartHour ?? 20}h–{t.nightEndHour ?? 6}h): {formatCOP(t.nightFlatRate)}</span>
                   <span>Tope 24h: {formatCOP(t.dailyMaxRate)}</span>
-                  <span>Mes: {formatCOP(t.monthlyRate)}</span>
                 </div>
 
                 {canManage && (

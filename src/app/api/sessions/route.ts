@@ -85,6 +85,8 @@ export async function GET(request: Request) {
             fractionMinutes: t.fractionMinutes,
             dailyMaxRate: t.dailyMaxRate,
             nightFlatRate: t.nightFlatRate,
+            nightStartHour: t.nightStartHour,
+            nightEndHour: t.nightEndHour,
             graceMinutes: t.graceMinutes,
             billingMode: t.billingMode as "MINUTE" | "FRACTION" | "HOUR",
           },

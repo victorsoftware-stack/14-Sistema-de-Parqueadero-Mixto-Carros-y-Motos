@@ -64,6 +64,8 @@ export async function PATCH(request: Request) {
         fractionMinutes: d.fractionMinutes,
         dailyMaxRate: d.dailyMaxRate,
         nightFlatRate: d.nightFlatRate,
+        nightStartHour: d.nightStartHour,
+        nightEndHour: d.nightEndHour,
         monthlyRate: d.monthlyRate,
         graceMinutes: d.graceMinutes,
         billingMode: d.billingMode,

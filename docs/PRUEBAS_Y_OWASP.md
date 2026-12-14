@@ -1,18 +1,26 @@
-# Plan de Pruebas de Funcionalidad y Seguridad OWASP Top 10 — ParkMix Pro
+# Plan de Pruebas de Funcionalidad, Seguridad OWASP Top 10 y E2E Responsive — ParkMix Pro
 
 ## 1. Pruebas de Funcionalidad (`npm run test:functional`)
 
 | Archivo de Prueba | Casos Cubiertos | Resultado |
 |---|---|---|
-| `tests/functional/pricing-and-domain.test.ts` | Normalización de placas; validación diferenciada Carros (`ABC123`) vs Motos (`ABC12D`); rechazo cruzado; matriz de compatibilidad de celdas (`CAR`, `MOTORCYCLE`, `MIXED`); periodo de gracia ($0); cálculo por minuto, fracción y hora; tope diario (`dailyMaxRate`); estadías multi-día (26h); exención por mensualidad vigente ($0); descuentos válidos y cortesías; generación criptográfica de tiquetes `PKM-YYYYMMDD-XXXXXX`; formateo COP y duraciones. | ✅ 12/12 |
-| `tests/functional/rbac-matrix.test.ts` | Definición de los 3 roles (`ADMIN`, `SUPERVISOR`, `OPERADOR`); 100% permisos de `ADMIN`; límites exactos de `SUPERVISOR` (sin usuarios, tarifas, configuración ni borrado de mensualidades/celdas); mínimo privilegio de `OPERADOR` (solo caseta y su turno); aislamiento anti-IDOR en turnos de caja; evaluación de `hasAnyPermission`. | ✅ 6/6 |
-| `tests/functional/api-handlers.test.ts` | Rechazo HTTP 400 de placa de moto ingresada como carro; rechazo HTTP 400 de moto con más de 2 cascos; rechazo HTTP 400 de contraseña débil en creación de usuarios; rechazo HTTP 400 de anulación sin motivo mínimo; respuesta HTTP 403 ante denegación RBAC en tarifas. | ✅ 5/5 |
-
----
+| `tests/functional/pricing-and-domain.test.ts` | Normalización de placas; validación diferenciada Carros (`ABC123`) vs Motos (`ABC12D`); rechazo cruzado; matriz de compatibilidad de celdas (`CAR`, `MOTORCYCLE`, `MIXED`); periodo de gracia ($0); cálculo por minuto, fracción y hora; tope diario (`dailyMaxRate`); **tarifa nocturna plena automática por franja horaria (20:00–06:00 COT)**; estadías multi-día (26h); exención por mensualidad vigente ($0); descuentos válidos y cortesías; generación criptográfica de tiquetes `PKM-YYYYMMDD-XXXXXX`; validación magic-byte de fotos JPG/PNG/WebP. | ✅ 15/15 |
+| `tests/functional/rbac-matrix.test.ts` | Definición de los 3 roles (`ADMIN`, `SUPERVISOR`, `OPERADOR`); 100% permisos de `ADMIN`; límites exactos de `SUPERVISOR`; mínimo privilegio de `OPERADOR`; aislamiento anti-IDOR en turnos de caja. | ✅ 6/6 |
+| `tests/functional/api-handlers.test.ts` | Contratos de validación HTTP 400/403 en endpoints reales (placas, cascos, contraseñas débiles, anulaciones, RBAC en tarifas). | ✅ 5/5 |
 
 ## 2. Pruebas de Seguridad OWASP Top 10 (`npm run test:owasp`)
 
-Archivo: `tests/security/owasp-top10.test.ts` (**26 aserciones cubriendo A01 a A10**):
+Archivo: `tests/security/owasp-top10.test.ts` (**29 aserciones cubriendo A01 a A10**):
+
+- Incluye validación de **almacenamiento privado Vercel Blob** (`access: "private"` + streaming autenticado con `X-Content-Type-Options: nosniff`), **rechazo de archivos maliciosos SVG XSS / HTML / ejecutables / >3MB** por magic bytes, **ausencia total de contraseñas demo en el bundle de `/login`** (`NEXT_PUBLIC_DEMO_MODE`), **exclusión de `/api/*`, `/dashboard` y `/login` del caché del Service Worker PWA**, y `Permissions-Policy: camera=(self)` exclusivamente para el mismo origen.
+
+## 3. Pruebas E2E Multi-Dispositivo en Navegador Real (`npm run test:e2e`)
+
+Archivo: `tests/e2e/responsive-and-flows.spec.ts` (**Playwright Chromium** en **Escritorio 1440×900**, **Tablet 768×1024** y **Celular 390×844**):
+- Verificación del manifiesto PWA (`/manifest.webmanifest`).
+- Login en modo producción (verificando cero exposición de contraseñas demo).
+- Verificación de KPIs Carros/Motos, cero errores de consola/página y **cero desbordamiento horizontal (`scrollWidth <= innerWidth`)** en los 3 tamaños de pantalla.
+- Verificación de barra inferior móvil, modal **Escanear QR**, imagen QR real en recibo térmico 80mm y mapa de celdas por zonas (Carros, Motos, Mixta).
 
 | Código OWASP | Categoría | Verificaciones Automatizadas | Estado |
 |---|---|---|---|

@@ -104,6 +104,8 @@ export interface TariffSnapshot {
   fractionMinutes: number;
   dailyMaxRate: number;
   nightFlatRate: number;
+  nightStartHour?: number;
+  nightEndHour?: number;
   graceMinutes: number;
   billingMode: "MINUTE" | "FRACTION" | "HOUR";
 }
@@ -115,6 +117,8 @@ export interface FeeCalculationInput {
   hasActiveSubscription?: boolean;
   discountAmount?: number;
   isCourtesy?: boolean;
+  /** Local timezone offset in minutes relative to UTC (default -300 = America/Bogota UTC-5). */
+  tzOffsetMinutes?: number;
 }
 
 export interface FeeCalculationResult {
@@ -125,7 +129,47 @@ export interface FeeCalculationResult {
   totalAmount: number;
   isWithinGracePeriod: boolean;
   coveredBySubscription: boolean;
+  nightFlatApplied: boolean;
   breakdown: string;
+}
+
+function getLocalHour(date: Date, tzOffsetMinutes: number): number {
+  const utcMinutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+  const localMinutes = ((utcMinutes + tzOffsetMinutes) % 1440 + 1440) % 1440;
+  return Math.floor(localMinutes / 60);
+}
+
+export function isHourInNightWindow(
+  hour: number,
+  nightStartHour = 20,
+  nightEndHour = 6
+): boolean {
+  if (nightStartHour === nightEndHour) return false;
+  if (nightStartHour > nightEndHour) {
+    // Overnight window (e.g. 20:00 -> 06:00)
+    return hour >= nightStartHour || hour < nightEndHour;
+  }
+  return hour >= nightStartHour && hour < nightEndHour;
+}
+
+export function isNightStay(
+  entryTime: Date,
+  exitTime: Date,
+  nightStartHour = 20,
+  nightEndHour = 6,
+  tzOffsetMinutes = -300
+): boolean {
+  const durationMinutes = Math.max(0, Math.ceil((exitTime.getTime() - entryTime.getTime()) / 60_000));
+  if (durationMinutes <= 0 || durationMinutes > 14 * 60) {
+    return false;
+  }
+  const entryHour = getLocalHour(entryTime, tzOffsetMinutes);
+  const exitHour = getLocalHour(exitTime, tzOffsetMinutes);
+  const entryInNight = isHourInNightWindow(entryHour, nightStartHour, nightEndHour);
+  const exitInNightOrBoundary =
+    isHourInNightWindow(exitHour, nightStartHour, nightEndHour) || exitHour === nightEndHour;
+
+  return entryInNight && exitInNightOrBoundary;
 }
 
 /**
@@ -145,6 +189,7 @@ export function calculateParkingFee(input: FeeCalculationInput): FeeCalculationR
       totalAmount: 0,
       isWithinGracePeriod: false,
       coveredBySubscription: true,
+      nightFlatApplied: false,
       breakdown: "Cubierto por mensualidad vigente ($0)",
     };
   }
@@ -158,6 +203,7 @@ export function calculateParkingFee(input: FeeCalculationInput): FeeCalculationR
       totalAmount: 0,
       isWithinGracePeriod: true,
       coveredBySubscription: false,
+      nightFlatApplied: false,
       breakdown: `Dentro del periodo de gracia (${input.tariff.graceMinutes} min)`,
     };
   }
@@ -166,6 +212,8 @@ export function calculateParkingFee(input: FeeCalculationInput): FeeCalculationR
   const remainderMinutes = durationMinutes % 1440;
 
   let remainderCost = 0;
+  let nightFlatApplied = false;
+
   if (remainderMinutes > 0) {
     if (input.tariff.billingMode === "MINUTE") {
       remainderCost = remainderMinutes * input.tariff.minuteRate;
@@ -178,6 +226,20 @@ export function calculateParkingFee(input: FeeCalculationInput): FeeCalculationR
       const fractions = Math.ceil(remainderMinutes / fractionSize);
       const fractionPrice = Math.round((input.tariff.hourRate * fractionSize) / 60);
       remainderCost = fractions * fractionPrice;
+    }
+
+    // Apply automatic overnight flat rate cap if entire stay falls inside night window
+    const nightStart = input.tariff.nightStartHour ?? 20;
+    const nightEnd = input.tariff.nightEndHour ?? 6;
+    const tzOffset = input.tzOffsetMinutes ?? -300;
+    if (
+      fullDays === 0 &&
+      input.tariff.nightFlatRate > 0 &&
+      isNightStay(input.entryTime, input.exitTime, nightStart, nightEnd, tzOffset) &&
+      remainderCost > input.tariff.nightFlatRate
+    ) {
+      remainderCost = input.tariff.nightFlatRate;
+      nightFlatApplied = true;
     }
 
     // Apply daily cap for remainder if dailyMaxRate > 0
@@ -207,7 +269,9 @@ export function calculateParkingFee(input: FeeCalculationInput): FeeCalculationR
   if (fullDays > 0) {
     parts.push(`${fullDays} día(s) tarifa plena`);
   }
-  if (remainderMinutes > 0) {
+  if (nightFlatApplied) {
+    parts.push("Tarifa nocturna plena aplicada");
+  } else if (remainderMinutes > 0) {
     parts.push(`${remainderMinutes} min (${input.tariff.billingMode})`);
   }
   if (requestedDiscount > 0) {
@@ -222,6 +286,7 @@ export function calculateParkingFee(input: FeeCalculationInput): FeeCalculationR
     totalAmount,
     isWithinGracePeriod: false,
     coveredBySubscription: false,
+    nightFlatApplied,
     breakdown: parts.join(" + ") || "Tarifa estándar",
   };
 }
