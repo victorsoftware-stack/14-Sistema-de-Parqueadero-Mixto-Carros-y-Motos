@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --bg: #080c14;
+  --surface: #111827;
+  --surface-elevated: #172033;
+  --border: #243149;
+  --text: #f8fafc;
+  --text-muted: #94a3b8;
+}
+
+.light-theme {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-elevated: #f8fafc;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --text-muted: #475569;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.surface-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.surface-elevated {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+}
+
+/* Plate badge styling (Colombian yellow plate look for cars / high-contrast for motos) */
+.plate-car {
+  background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+  color: #090d16;
+  border: 2px solid #1e293b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.plate-moto {
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  color: #090d16;
+  border: 2px solid #1e293b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+/* Thermal 80mm receipt print stylesheet */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #thermal-receipt,
+  #thermal-receipt * {
+    visibility: visible;
+  }
+  #thermal-receipt {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 8px;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

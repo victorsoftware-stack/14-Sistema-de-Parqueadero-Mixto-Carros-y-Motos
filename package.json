@@ -1,0 +1,44 @@
+{
+  "name": "parkmix-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema web responsive de gestión para parqueadero mixto (carros y motos) con Neon Postgres, RBAC de 3 roles y controles OWASP Top 10",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:push": "dotenv -e .env.local -- drizzle-kit push --force",
+    "db:generate": "drizzle-kit generate",
+    "db:seed": "dotenv -e .env.local -- tsx src/db/seed.ts",
+    "test": "vitest run",
+    "test:functional": "vitest run tests/functional",
+    "test:owasp": "vitest run tests/security",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@vercel/functions": "^4.0.0",
+    "better-auth": "^1.7.30",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.91.0",
+    "next": "^16.5.1",
+    "pg": "^8.16.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.11.14",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "dotenv-cli": "^8.0.0",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
+  }
+}
