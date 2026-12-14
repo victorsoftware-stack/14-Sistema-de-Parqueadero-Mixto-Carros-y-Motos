@@ -92,20 +92,19 @@ test.describe("E2E Multi-Dispositivo — ParkMix Pro (Celular, Tablet, Computado
 
     // Open first active thermal receipt and confirm real QR image renders
     const printBtn = page.getByTitle("Ver / Imprimir Recibo").first();
-    if (await printBtn.isVisible()) {
-      await printBtn.click();
-      const qrImg = page.locator('#thermal-receipt img[alt^="Código QR tiquete"]');
-      await expect(qrImg).toBeVisible({ timeout: 10_000 });
-      const src = await qrImg.getAttribute("src");
-      expect(src).toMatch(/^data:image\/png;base64,/);
+    await expect(printBtn).toBeVisible({ timeout: 12_000 });
+    await printBtn.click();
+    const qrImg = page.locator('#thermal-receipt img[alt^="Código QR tiquete"]');
+    await expect(qrImg).toBeVisible({ timeout: 10_000 });
+    const src = await qrImg.getAttribute("src");
+    expect(src).toMatch(/^data:image\/png;base64,/);
 
-      if (SCREENSHOT_DIR && projectName === "desktop") {
-        await page.screenshot({
-          path: path.join(SCREENSHOT_DIR, "receipt-qr-desktop.png"),
-        });
-      }
-      await page.getByRole("button", { name: "Cerrar" }).click();
+    if (SCREENSHOT_DIR && projectName === "desktop") {
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "receipt-qr-desktop.png"),
+      });
     }
+    await page.getByRole("button", { name: "Cerrar", exact: true }).click();
 
     // 6. Verify Spots Map renders Carros, Motos, and Zona Mixta
     if (projectName === "desktop") {
